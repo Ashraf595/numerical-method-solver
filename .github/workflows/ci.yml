@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+
+      - name: Run tests
+        run: |
+          python -c "
+import sys
+sys.path.insert(0, '.')
+from methods.bisection import bisection
+from methods.false_position import false_position
+from methods.newton import newton_raphson
+from methods.fixed import fixed_point
+from methods.parser import parse_function
+from methods.root_search import find_bracket
+import numpy as np
+
+# Test Bisection
+root, table = bisection('x^3-x-2', 1, 2, 1e-6, 100)
+assert abs(root - 1.5213797) < 1e-4
+print('✓ Bisection test passed')
+
+# Test False Position
+root, table = false_position('x^3-x-2', 1, 2, 1e-6, 100)
+assert abs(root - 1.5213797) < 1e-4
+print('✓ False Position test passed')
+
+# Test Newton-Raphson
+root, table = newton_raphson('x^2-2', 1.5, 1e-6, 100)
+assert abs(root - 1.41421356) < 1e-4
+print('✓ Newton-Raphson test passed')
+
+# Test Fixed Point
+root, table = fixed_point('cos(x)', 0.5, 1e-6, 100)
+assert abs(root - 0.739085) < 1e-4
+print('✓ Fixed Point test passed')
+
+# Test Parser
+import sympy as sp
+x = sp.symbols('x')
+expr = parse_function('x^3-3x^2+2x-1', {'x': x})
+assert str(expr) == 'x**3 - 3*x**2 + 2*x - 1'
+print('✓ Parser test passed')
+
+# Test Root Search
+f = lambda x: x**2 - 4
+a, b = find_bracket(f, -10, 10)
+assert f(a) * f(b) < 0
+print('✓ Root search test passed')
+
+print('\\n✅ All tests passed!')
+"
+        shell: bash
+
+      - name: Lint with ruff
+        run: |
+          pip install ruff
+          ruff check .
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify app imports
+        run: |
+          python -c "
+import streamlit as st
+import sympy
+import numpy
+import pandas
+import plotly
+print('✅ All imports successful')
+"

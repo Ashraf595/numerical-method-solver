@@ -1,0 +1,61 @@
+name: Feature Request
+description: Suggest a new method, visualization, or improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a feature! Please describe what you'd like to see.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - "New Numerical Method"
+        - "Visualization Enhancement"
+        - "UI/UX Improvement"
+        - "Documentation"
+        - "Export/Reporting"
+        - "Testing/CI"
+        - "Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Feature Description
+      description: What would you like to add? Be as specific as possible.
+      placeholder: |
+        Add the Secant method as a derivative-free alternative to Newton-Raphson.
+        It should support:
+        - Two initial guesses x0, x1
+        - Same error types as other methods
+        - Visualization showing secant lines
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: Why is this useful? Who would benefit?
+      placeholder: |
+        Secant method converges superlinearly without needing derivatives,
+        making it useful when f'(x) is expensive or unavailable.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative approaches or workarounds?
+      placeholder: "Could approximate derivative numerically in Newton-Raphson, but that's less accurate."
+
+  - type: checkboxes
+    id: willingness
+    attributes:
+      label: Willingness to Contribute
+      options:
+        - label: I'm willing to implement this myself
+        - label: I can help test the implementation
+        - label: I can update documentation
