@@ -1,10 +1,16 @@
 import streamlit as st
+import numpy as np
+import plotly.graph_objects as go
+import sympy as sp
 
 from methods.bisection import bisection
 from methods.false_position import false_position
 from methods.newton import newton_raphson
 from methods.fixed import fixed_point
 from methods.narrate import narrate_bracketing, narrate_newton, narrate_fixed_point
+from methods.parser import parse_function
+
+x = sp.symbols("x")
 
 # -----------------------------------------------------
 # Page Configuration
@@ -206,6 +212,10 @@ if solve:
 
         # -------------------------------------------
 
+        # Parse function for visualization
+        f_expr = parse_function(function, {"x": x})
+        f = sp.lambdify(x, f_expr, "numpy")
+
         st.success("✅ Solution Found Successfully")
 
         st.markdown(
@@ -272,6 +282,173 @@ if solve:
             table,
             use_container_width=True
         )
+
+        # -------------------------------------------
+        # Visualization
+        # -------------------------------------------
+
+        st.markdown("---")
+        st.subheader("📈 Function Plot & Convergence")
+
+        # Determine plot range
+        if bracketing_method:
+            if a is not None and b is not None:
+                plot_min = min(a, b) - abs(b - a) * 0.3
+                plot_max = max(a, b) + abs(b - a) * 0.3
+            else:
+                plot_min = search_min if search_min is not None else -50
+                plot_max = search_max if search_max is not None else 50
+        else:
+            # For Newton/Fixed Point, center around the iterations
+            if method == "Newton-Raphson Method":
+                x_vals = table["x"].tolist() + table["Next x"].tolist()
+            else:
+                x_vals = table["Current x"].tolist() + table["Next x"].tolist()
+            x_min, x_max = min(x_vals), max(x_vals)
+            span = max(x_max - x_min, 1.0)  # avoid zero span
+            plot_min = x_min - span * 0.3
+            plot_max = x_max + span * 0.3
+
+        # Create function for plotting
+        try:
+            if method == "Fixed Point Iteration":
+                g_expr = parse_function(function, {"x": x})
+                g_func = sp.lambdify(x, g_expr, "numpy")
+                xs = np.linspace(plot_min, plot_max, 400)
+                ys = g_func(xs)
+                y_label = "g(x)"
+                title = "Fixed Point Iteration: g(x) vs y=x"
+            else:
+                f_expr = parse_function(function, {"x": x})
+                f_func = sp.lambdify(x, f_expr, "numpy")
+                xs = np.linspace(plot_min, plot_max, 400)
+                ys = f_func(xs)
+                y_label = "f(x)"
+                title = f"Function & Convergence ({method})"
+
+            fig = go.Figure()
+
+            # Plot function
+            fig.add_trace(go.Scatter(
+                x=xs, y=ys,
+                name=y_label,
+                line=dict(color="#4A90E2", width=2),
+                hovertemplate="x=%{x:.4f}<br>" + y_label + "=%{y:.4f}<extra></extra>"
+            ))
+
+            if method == "Fixed Point Iteration":
+                # Plot y=x line for fixed point
+                fig.add_trace(go.Scatter(
+                    x=[plot_min, plot_max], y=[plot_min, plot_max],
+                    name="y = x",
+                    line=dict(color="#888", width=1, dash="dot"),
+                    hoverinfo="skip"
+                ))
+
+            # Plot zero line
+            fig.add_hline(y=0, line_dash="dash", line_color="#aaa", line_width=1)
+
+            # Plot iterations
+            if method in ["Bisection Method", "False Position Method"]:
+                # Bracketing methods: show midpoints c
+                fig.add_trace(go.Scatter(
+                    x=table["c"], y=table["f(c)"],
+                    name="Iterations",
+                    mode="markers+lines",
+                    marker=dict(size=8, color="#F5A623", symbol="circle"),
+                    line=dict(color="#F5A623", width=1, dash="dot"),
+                    hovertemplate="Iteration %{customdata}<br>x=%{x:.6f}<br>f(x)=%{y:.6f}<extra></extra>",
+                    customdata=table["Iteration"]
+                ))
+                # Show initial bracket
+                fig.add_trace(go.Scatter(
+                    x=[a, b], y=[f(a), f(b)],
+                    name="Initial bracket",
+                    mode="markers",
+                    marker=dict(size=12, color="#4A90E2", symbol="square"),
+                    hovertemplate="x=%{x:.4f}<br>f(x)=%{y:.4f}<extra></extra>"
+                ))
+
+            elif method == "Newton-Raphson Method":
+                # Newton: show x values and tangents
+                fig.add_trace(go.Scatter(
+                    x=table["x"], y=table["f(x)"],
+                    name="Iterations",
+                    mode="markers+lines",
+                    marker=dict(size=8, color="#F5A623", symbol="circle"),
+                    line=dict(color="#F5A623", width=1, dash="dot"),
+                    hovertemplate="Iteration %{customdata}<br>x=%{x:.6f}<br>f(x)=%{y:.6f}<extra></extra>",
+                    customdata=table["Iteration"]
+                ))
+                # Show tangents for first few iterations (optional, can be cluttered)
+                for i, row in table.head(5).iterrows():
+                    xi = row["x"]
+                    fxi = row["f(x)"]
+                    dfxi = row["f'(x)"]
+                    # Tangent line: y = f(xi) + f'(xi)(x - xi)
+                    tangent_x = np.array([xi - 0.5, xi + 0.5])
+                    tangent_y = fxi + dfxi * (tangent_x - xi)
+                    fig.add_trace(go.Scatter(
+                        x=tangent_x, y=tangent_y,
+                        name=f"Tangent {int(row['Iteration'])}" if i == 0 else None,
+                        showlegend=(i == 0),
+                        line=dict(color="#E24A4A", width=1, dash="dash"),
+                        hoverinfo="skip"
+                    ))
+
+            else:  # Fixed Point Iteration
+                # Plot cobweb diagram
+                cobweb_x = []
+                cobweb_y = []
+                for _, row in table.iterrows():
+                    cx = row["Current x"]
+                    nx = row["Next x"]
+                    cobweb_x.extend([cx, nx, nx])
+                    cobweb_y.extend([cx, cx, nx])
+                fig.add_trace(go.Scatter(
+                    x=cobweb_x, y=cobweb_y,
+                    name="Cobweb path",
+                    mode="lines",
+                    line=dict(color="#F5A623", width=1.5),
+                    hoverinfo="skip"
+                ))
+                fig.add_trace(go.Scatter(
+                    x=table["Current x"], y=table["Next x"],
+                    name="Iterations",
+                    mode="markers",
+                    marker=dict(size=8, color="#F5A623", symbol="circle"),
+                    hovertemplate="Iteration %{customdata}<br>x_n=%{x:.6f}<br>x_{n+1}=%{y:.6f}<extra></extra>",
+                    customdata=table["Iteration"]
+                ))
+
+            # Mark final root
+            fig.add_trace(go.Scatter(
+                x=[root], y=[0],
+                name=f"Root ≈ {root:.6f}",
+                mode="markers",
+                marker=dict(size=14, color="#E24A4A", symbol="x", line=dict(width=2, color="white")),
+                hovertemplate="Root: %{x:.6f}<extra></extra>"
+            ))
+
+            fig.update_layout(
+                title=title,
+                xaxis_title="x",
+                yaxis_title=y_label,
+                template="plotly_white",
+                height=450,
+                hovermode="closest",
+                legend=dict(
+                    yanchor="top", y=0.99,
+                    xanchor="left", x=0.01,
+                    bgcolor="rgba(255,255,255,0.8)"
+                ),
+                margin=dict(l=50, r=30, t=50, b=50)
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        except Exception as e:
+            st.info(f"Could not generate plot: {e}")
 
     except ValueError as e:
 
