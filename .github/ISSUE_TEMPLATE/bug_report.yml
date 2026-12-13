@@ -1,0 +1,76 @@
+name: Bug Report
+description: Report unexpected behavior or incorrect results
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill out the form below.
+
+  - type: input
+    id: method
+    attributes:
+      label: Numerical Method
+      description: Which method were you using?
+      placeholder: "e.g., Bisection, Newton-Raphson, Fixed Point"
+    validations:
+      required: true
+
+  - type: input
+    id: function
+    attributes:
+      label: Function Entered
+      description: What f(x) or g(x) did you input?
+      placeholder: "e.g., x^3-x-2"
+    validations:
+      required: true
+
+  - type: input
+    id: inputs
+    attributes:
+      label: Input Parameters
+      description: What bounds, initial guess, tolerance, etc. did you use?
+      placeholder: "a=1, b=2, tolerance=0.0001, max_iter=100"
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What should have happened?
+      placeholder: "The root should be approximately 1.5214..."
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened? (Error message, wrong result, crash, etc.)
+      placeholder: "Got ValueError: no sign change..."
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Clear steps so we can reproduce the issue
+      placeholder: |
+        1. Select Bisection Method
+        2. Enter x^3-x-2
+        3. Set a=1, b=2
+        4. Click Solve
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, browser (if relevant)
+      placeholder: "Windows 11, Python 3.11, Chrome 120"
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I've searched existing issues to avoid duplicates
+          required: true
+        - label: I've included all relevant input parameters
+          required: true
